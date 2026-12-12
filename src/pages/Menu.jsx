@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import Bill from '../components/Bill'
 
@@ -34,11 +34,9 @@ async function resolveDishImage(item) {
     // ignore storage restrictions
   }
 
-  // 1. Clean exact dish name (strip notes like "(2 pcs)")
   const clean = rawName.replace(/\([^)]*\)/g, '').trim()
   let found = await fetchMealThumb(clean)
 
-  // 2. Keyword fallback (e.g. "Hyderabadi Chicken Biryani" -> "Biryani" -> "Chicken")
   if (!found) {
     const words = clean.split(/\s+/).filter(w => w.length > 3)
     for (const word of [...words].reverse()) {
@@ -47,7 +45,6 @@ async function resolveDishImage(item) {
     }
   }
 
-  // 3. Category fallback (e.g. "Dessert", "Chicken", "Vegetarian")
   if (!found && item?.category) {
     found = await fetchMealThumb(item.category.trim())
   }
@@ -100,6 +97,7 @@ export default function Menu({ token }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [images, setImages] = useState({})
+  const hadActiveSession = useRef(false)
 
   const refresh = useCallback(async () => {
     const [m, t] = await Promise.all([
@@ -108,6 +106,15 @@ export default function Menu({ token }) {
     ])
     if (m.error || t.error) return setError('Could not load. Check your internet; retrying.')
     if (!t.data) return setError('This QR code is not valid. Ask the staff for help.')
+
+    if (t.data.items.some(i => i.order_id)) {
+      hadActiveSession.current = true
+    } else if (hadActiveSession.current && t.data.items.length === 0) {
+      hadActiveSession.current = false
+      setGuest('')
+      localStorage.removeItem('guest')
+    }
+
     setMenu(m.data)
     setTable(t.data)
     setError('')
@@ -119,7 +126,6 @@ export default function Menu({ token }) {
     return () => clearInterval(id)
   }, [refresh])
 
-  // Resolve images once per dish name (cached in sessionStorage so 3s polling stays fast)
   useEffect(() => {
     if (!menu?.length) return
     let cancelled = false
@@ -157,6 +163,14 @@ export default function Menu({ token }) {
   function saveName(value) {
     setGuest(value)
     localStorage.setItem('guest', value)
+  }
+
+  function jumpToCart(e) {
+    const el = document.getElementById('cart')
+    if (el) {
+      e.preventDefault()
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
   }
 
   if (!table) return (
@@ -348,7 +362,7 @@ export default function Menu({ token }) {
       </div>
 
       {cart.length > 0 && (
-        <a className="cartbar" href="#cart">
+        <a className="cartbar" href="#cart" onClick={jumpToCart}>
           <div className="cartbar-left">
             <span className="cartbar-count">{count} {count === 1 ? 'item' : 'items'}</span>
             <span className="cartbar-sub">Shared table cart</span>

@@ -9,6 +9,54 @@ const COLUMNS = [
 ]
 const KNOWN = COLUMNS.map(([s]) => s)
 
+const IMG_CACHE_PREFIX = 'mealdb_img_v2:'
+
+async function fetchMealThumb(term) {
+  if (!term) return ''
+  try {
+    const res = await fetch(
+      `https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(term)}`
+    )
+    if (!res.ok) return ''
+    const data = await res.json()
+    return data?.meals?.[0]?.strMealThumb || ''
+  } catch {
+    return ''
+  }
+}
+
+async function resolveDishImage(rawName) {
+  const name = (rawName || '').trim()
+  if (!name) return ''
+
+  const key = IMG_CACHE_PREFIX + name.toLowerCase()
+  try {
+    const cached = sessionStorage.getItem(key)
+    if (cached !== null) return cached
+  } catch {
+    // ignore storage restrictions
+  }
+
+  const clean = name.replace(/\([^)]*\)/g, '').trim()
+  let found = await fetchMealThumb(clean)
+
+  if (!found) {
+    const words = clean.split(/\s+/).filter(w => w.length > 3)
+    for (const word of [...words].reverse()) {
+      found = await fetchMealThumb(word)
+      if (found) break
+    }
+  }
+
+  try {
+    sessionStorage.setItem(key, found)
+  } catch {
+    // ignore quota errors
+  }
+
+  return found
+}
+
 // two soft tones, made with Web Audio (no sound files)
 function ping(ctx) {
   const t = ctx.currentTime
@@ -27,7 +75,36 @@ function ping(ctx) {
   })
 }
 
-function OrderCard({ o, update }) {
+function KitchenDishThumb({ name, src }) {
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [src])
+
+  const initial = (name || '?').trim().charAt(0).toUpperCase()
+
+  if (!src || failed) {
+    return (
+      <span className="k-dish-thumb fallback" aria-hidden="true">
+        {initial}
+      </span>
+    )
+  }
+
+  return (
+    <img
+      className="k-dish-thumb"
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  )
+}
+
+function OrderCard({ o, images, update }) {
   const next = NEXT[o.status]
   const orderTotal = o.order_items.reduce((sum, i) => sum + i.qty * (i.price || 0), 0)
 
@@ -41,12 +118,18 @@ function OrderCard({ o, update }) {
         Order #{o.id} {orderTotal > 0 ? `· ₹${orderTotal}` : ''}
       </p>
       <ul>
-        {o.order_items.map(i => (
-          <li key={i.id}>
-            <span className="item-line"><b>{i.qty} ×</b> {i.menu_items.name}</span>
-            <span className="for">for {i.guest}</span>
-          </li>
-        ))}
+        {o.order_items.map(i => {
+          const dishName = i.menu_items?.name || 'Item'
+          return (
+            <li key={i.id}>
+              <span className="item-line">
+                <KitchenDishThumb name={dishName} src={images[dishName]} />
+                <span><b>{i.qty} ×</b> {dishName}</span>
+              </span>
+              <span className="for">for {i.guest}</span>
+            </li>
+          )
+        })}
       </ul>
       {next
         ? <button className="btn primary big" onClick={() => update(o.id, { status: next })}>Mark {next}</button>
@@ -60,6 +143,7 @@ export default function Kitchen() {
   const [orders, setOrders] = useState(null)
   const [error, setError] = useState('')
   const [sound, setSound] = useState(false)
+  const [images, setImages] = useState({})
   const audio = useRef(null)
   const seen = useRef(null)
 
@@ -83,6 +167,37 @@ export default function Kitchen() {
     const id = setInterval(refresh, 3000)
     return () => clearInterval(id)
   }, [session, refresh])
+
+  useEffect(() => {
+    if (!orders?.length) return
+    let cancelled = false
+    const names = [
+      ...new Set(
+        orders.flatMap(o => o.order_items.map(i => i.menu_items?.name).filter(Boolean))
+      ),
+    ]
+
+    Promise.all(
+      names.map(async name => [name, await resolveDishImage(name)])
+    ).then(entries => {
+      if (cancelled) return
+      setImages(prev => {
+        const next = { ...prev }
+        let changed = false
+        for (const [name, url] of entries) {
+          if (next[name] !== url) {
+            next[name] = url
+            changed = true
+          }
+        }
+        return changed ? next : prev
+      })
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [orders])
 
   // ping when an order appears that we have not seen before (never on first load)
   useEffect(() => {
@@ -178,7 +293,7 @@ export default function Kitchen() {
           <section key={s} className="k-section" aria-labelledby={`col-${s}`}>
             <h2 id={`col-${s}`}>{label}<span className="count">{list.length}</span></h2>
             <div className="board">
-              {list.map(o => <OrderCard key={o.id} o={o} update={update} />)}
+              {list.map(o => <OrderCard key={o.id} o={o} images={images} update={update} />)}
             </div>
           </section>
         )
@@ -188,7 +303,7 @@ export default function Kitchen() {
         <section className="k-section" aria-labelledby="col-other">
           <h2 id="col-other">Other<span className="count">{rest.length}</span></h2>
           <div className="board">
-            {rest.map(o => <OrderCard key={o.id} o={o} update={update} />)}
+            {rest.map(o => <OrderCard key={o.id} o={o} images={images} update={update} />)}
           </div>
         </section>
       )}

@@ -609,6 +609,7 @@ button:disabled {
 /* floating marinara & gold cart bar */
 .cartbar {
   position: fixed;
+  z-index: 30;
   left: 1rem;
   right: 1rem;
   bottom: calc(1rem + env(safe-area-inset-bottom));
@@ -732,12 +733,34 @@ main.login .card { width: min(26rem, 100%); }
 .order-card li {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  gap: .5rem;
+  align-items: center;
+  gap: .6rem;
   padding: .45rem 0;
   border-bottom: 1px solid #3a322a;
 }
 .order-card li:last-child { border-bottom: 0; }
+.item-line {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-width: 0;
+}
+.k-dish-thumb {
+  flex-shrink: 0;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: .5rem;
+  object-fit: cover;
+  border: 1px solid #4d4237;
+  background: #2f2821;
+}
+.k-dish-thumb.fallback {
+  display: inline-grid;
+  place-items: center;
+  font-size: .95rem;
+  font-weight: 800;
+  color: #fbbf24;
+}
 .for { color: #c9bfb0; font-size: .9rem; white-space: nowrap; }
 
 .btn.primary { color: #1c1917; background: #fbbf24; }
