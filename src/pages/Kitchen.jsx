@@ -1,12 +1,60 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 const NEXT = { new: 'preparing', preparing: 'served' }
+const COLUMNS = [
+  ['new', 'New orders'],
+  ['preparing', 'Preparing'],
+  ['served', 'Served, waiting for payment'],
+]
+const KNOWN = COLUMNS.map(([s]) => s)
+
+// two soft tones, made with Web Audio (no sound files)
+function ping(ctx) {
+  const t = ctx.currentTime
+  ;[660, 880].forEach((f, i) => {
+    const o = ctx.createOscillator()
+    const g = ctx.createGain()
+    const at = t + i * 0.18
+    o.frequency.value = f
+    g.gain.setValueAtTime(0.0001, at)
+    g.gain.exponentialRampToValueAtTime(0.2, at + 0.02)
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.3)
+    o.connect(g)
+    g.connect(ctx.destination)
+    o.start(at)
+    o.stop(at + 0.32)
+  })
+}
+
+function OrderCard({ o, update }) {
+  const next = NEXT[o.status]
+  return (
+    <article className={`order-card s-${o.status}`}>
+      <div className="ohead">
+        <h3>Table {o.table_id}</h3>
+        <span className="badge">{o.status}</span>
+      </div>
+      <p className="meta">Order #{o.id}</p>
+      <ul>
+        {o.order_items.map(i => (
+          <li key={i.id}><b>{i.qty} ×</b> {i.menu_items.name} <span className="for">for {i.guest}</span></li>
+        ))}
+      </ul>
+      {next
+        ? <button className="btn primary big" onClick={() => update(o.id, { status: next })}>Mark {next}</button>
+        : <button className="btn paid big" onClick={() => update(o.id, { paid: true })}>Mark paid</button>}
+    </article>
+  )
+}
 
 export default function Kitchen() {
   const [session, setSession] = useState(null)
   const [orders, setOrders] = useState(null)
   const [error, setError] = useState('')
+  const [sound, setSound] = useState(false)
+  const audio = useRef(null)
+  const seen = useRef(null)
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_, s) => setSession(s))
@@ -29,6 +77,29 @@ export default function Kitchen() {
     return () => clearInterval(id)
   }, [session, refresh])
 
+  // ping when an order appears that we have not seen before (never on first load)
+  useEffect(() => {
+    if (!orders) return
+    if (seen.current && sound && audio.current && orders.some(o => !seen.current.has(o.id))) {
+      audio.current.resume?.()
+      ping(audio.current)
+    }
+    seen.current = new Set(orders.map(o => o.id))
+  }, [orders, sound])
+
+  // browsers only allow sound after a tap, so staff tap this once per page load
+  function toggleSound() {
+    if (sound) return setSound(false)
+    try {
+      audio.current = audio.current || new (window.AudioContext || window.webkitAudioContext)()
+      audio.current.resume()
+      ping(audio.current)
+      setSound(true)
+    } catch {
+      setError('This browser cannot play sounds.')
+    }
+  }
+
   async function login(e) {
     e.preventDefault()
     const f = new FormData(e.target)
@@ -44,40 +115,84 @@ export default function Kitchen() {
     refresh()
   }
 
+  async function clearTable(n) {
+    if (!window.confirm(`Clear table ${n}? Its cart and open orders will be closed.`)) return
+    const { error } = await supabase.rpc('clear_table', { p_table: n })
+    if (error) return setError('Could not clear the table. Try again.')
+    refresh()
+  }
+
   if (!session) return (
-    <main>
-      <h1>Staff login</h1>
-      <form onSubmit={login}>
+    <main className="kitchen login">
+      <form className="card" onSubmit={login}>
+        <h1>Staff login</h1>
+        <p className="hint">Only restaurant staff can see orders.</p>
         <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" required />
+        <input id="email" name="email" type="email" autoComplete="email" required />
         <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" required />
-        <p><button>Log in</button></p>
+        <input id="password" name="password" type="password" autoComplete="current-password" required />
+        <p><button className="btn primary big" style={{ width: '100%' }}>Log in</button></p>
+        {error && <p role="alert" className="alert">{error}</p>}
       </form>
-      {error && <p role="alert">{error}</p>}
     </main>
   )
 
+  const rest = orders ? orders.filter(o => !KNOWN.includes(o.status)) : []
+
   return (
-    <main>
-      <h1>Kitchen orders</h1>
-      <button onClick={() => supabase.auth.signOut()}>Log out</button>
-      {error && <p role="alert">{error}</p>}
-      {!orders && <p role="status">Loading orders…</p>}
-      {orders && !orders.length && <p>No open orders. New ones appear here automatically.</p>}
-      {orders?.map(o => (
-        <section key={o.id}>
-          <h2>Table {o.table_id}, order {o.id} ({o.status})</h2>
-          <ul>
-            {o.order_items.map(i => (
-              <li key={i.id}>{i.qty} × {i.menu_items.name} for {i.guest}</li>
-            ))}
-          </ul>
-          {NEXT[o.status]
-            ? <button onClick={() => update(o.id, { status: NEXT[o.status] })}>Mark {NEXT[o.status]}</button>
-            : <button onClick={() => update(o.id, { paid: true })}>Mark paid</button>}
+    <main className="kitchen">
+      <div className="ktop">
+        <div>
+          <h1>Kitchen orders</h1>
+          {orders && <p className="hint" role="status">{orders.length} open, refreshing every 3 seconds</p>}
+          {!sound && <p className="hint">Tap Enable sound once to hear a ping for new orders.</p>}
+        </div>
+        <div className="kbtns">
+          <button className={`btn ghost${sound ? ' on' : ''}`} aria-pressed={sound} onClick={toggleSound}>
+            {sound ? 'Sound on' : 'Enable sound'}
+          </button>
+          <button className="btn ghost" onClick={() => supabase.auth.signOut()}>Log out</button>
+        </div>
+      </div>
+
+      {error && <p role="alert" className="alert">{error}</p>}
+      {!orders && !error && (
+        <div className="loading"><div className="spinner" aria-hidden="true" /><p role="status">Loading orders…</p></div>
+      )}
+      {orders && !orders.length && (
+        <p className="empty">No open orders. New ones appear here automatically.</p>
+      )}
+
+      {orders && COLUMNS.map(([s, label]) => {
+        const list = orders.filter(o => o.status === s)
+        return list.length > 0 && (
+          <section key={s} aria-labelledby={`col-${s}`}>
+            <h2 id={`col-${s}`}>{label}<span className="count">{list.length}</span></h2>
+            <div className="board">
+              {list.map(o => <OrderCard key={o.id} o={o} update={update} />)}
+            </div>
+          </section>
+        )
+      })}
+
+      {rest.length > 0 && (
+        <section aria-labelledby="col-other">
+          <h2 id="col-other">Other<span className="count">{rest.length}</span></h2>
+          <div className="board">
+            {rest.map(o => <OrderCard key={o.id} o={o} update={update} />)}
+          </div>
         </section>
-      ))}
+      )}
+
+      <section className="card danger-zone" aria-labelledby="clear-title">
+        <h2 id="clear-title" style={{ marginTop: 0 }}>Customers left?</h2>
+        <p className="hint">Clearing a table closes its cart and open orders. This cannot be undone.</p>
+        <div className="row">
+          {[1, 2, 3].map(n => (
+            <button key={n} className="btn danger" onClick={() => clearTable(n)}>Clear table {n}</button>
+          ))}
+        </div>
+      </section>
     </main>
   )
 }
