@@ -357,7 +357,7 @@ export default function Menu({ token }) {
         </section>
 
         <div className="card billcard">
-          <Bill items={table.items} />
+          <Bill items={table.items} token={token} onChange={refresh} />
         </div>
       </div>
 

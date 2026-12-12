@@ -1,9 +1,12 @@
 import Menu from './pages/Menu'
 import Kitchen from './pages/Kitchen'
 import Intro from './components/Intro'
+import Counter from './pages/Counter'
+
 
 export default function App() {
   const path = window.location.pathname
+  if (path === '/counter') return <Counter />
   if (path === '/kitchen') return <Kitchen />
   const token = path.match(/^\/t\/([0-9a-f-]{36})$/i)?.[1]
   if (token) {
