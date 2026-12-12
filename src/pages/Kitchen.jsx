@@ -5,7 +5,7 @@ const NEXT = { new: 'preparing', preparing: 'served' }
 const COLUMNS = [
   ['new', 'New orders'],
   ['preparing', 'Preparing'],
-  ['served', 'Served, waiting for payment'],
+  ['served', 'Served · waiting for payment'],
 ]
 const KNOWN = COLUMNS.map(([s]) => s)
 
@@ -29,16 +29,23 @@ function ping(ctx) {
 
 function OrderCard({ o, update }) {
   const next = NEXT[o.status]
+  const orderTotal = o.order_items.reduce((sum, i) => sum + i.qty * (i.price || 0), 0)
+
   return (
     <article className={`order-card s-${o.status}`}>
       <div className="ohead">
         <h3>Table {o.table_id}</h3>
         <span className="badge">{o.status}</span>
       </div>
-      <p className="meta">Order #{o.id}</p>
+      <p className="meta">
+        Order #{o.id} {orderTotal > 0 ? `· ₹${orderTotal}` : ''}
+      </p>
       <ul>
         {o.order_items.map(i => (
-          <li key={i.id}><b>{i.qty} ×</b> {i.menu_items.name} <span className="for">for {i.guest}</span></li>
+          <li key={i.id}>
+            <span className="item-line"><b>{i.qty} ×</b> {i.menu_items.name}</span>
+            <span className="for">for {i.guest}</span>
+          </li>
         ))}
       </ul>
       {next
@@ -126,12 +133,14 @@ export default function Kitchen() {
     <main className="kitchen login">
       <form className="card" onSubmit={login}>
         <h1>Staff login</h1>
-        <p className="hint">Only restaurant staff can see orders.</p>
+        <p className="hint">Only restaurant staff can view kitchen orders.</p>
         <label htmlFor="email">Email</label>
         <input id="email" name="email" type="email" autoComplete="email" required />
         <label htmlFor="password">Password</label>
         <input id="password" name="password" type="password" autoComplete="current-password" required />
-        <p><button className="btn primary big" style={{ width: '100%' }}>Log in</button></p>
+        <p style={{ marginTop: '1.25rem' }}>
+          <button className="btn primary big" style={{ width: '100%' }}>Log in</button>
+        </p>
         {error && <p role="alert" className="alert">{error}</p>}
       </form>
     </main>
@@ -144,8 +153,8 @@ export default function Kitchen() {
       <div className="ktop">
         <div>
           <h1>Kitchen orders</h1>
-          {orders && <p className="hint" role="status">{orders.length} open, refreshing every 3 seconds</p>}
-          {!sound && <p className="hint">Tap Enable sound once to hear a ping for new orders.</p>}
+          {orders && <p className="hint" role="status">{orders.length} open · refreshing every 3 seconds</p>}
+          {!sound && <p className="hint">Tap Enable sound once to hear an alert for new orders.</p>}
         </div>
         <div className="kbtns">
           <button className={`btn ghost${sound ? ' on' : ''}`} aria-pressed={sound} onClick={toggleSound}>
@@ -166,7 +175,7 @@ export default function Kitchen() {
       {orders && COLUMNS.map(([s, label]) => {
         const list = orders.filter(o => o.status === s)
         return list.length > 0 && (
-          <section key={s} aria-labelledby={`col-${s}`}>
+          <section key={s} className="k-section" aria-labelledby={`col-${s}`}>
             <h2 id={`col-${s}`}>{label}<span className="count">{list.length}</span></h2>
             <div className="board">
               {list.map(o => <OrderCard key={o.id} o={o} update={update} />)}
@@ -176,7 +185,7 @@ export default function Kitchen() {
       })}
 
       {rest.length > 0 && (
-        <section aria-labelledby="col-other">
+        <section className="k-section" aria-labelledby="col-other">
           <h2 id="col-other">Other<span className="count">{rest.length}</span></h2>
           <div className="board">
             {rest.map(o => <OrderCard key={o.id} o={o} update={update} />)}
@@ -187,7 +196,7 @@ export default function Kitchen() {
       <section className="card danger-zone" aria-labelledby="clear-title">
         <h2 id="clear-title" style={{ marginTop: 0 }}>Customers left?</h2>
         <p className="hint">Clearing a table closes its cart and open orders. This cannot be undone.</p>
-        <div className="row">
+        <div className="row" style={{ marginTop: '1rem' }}>
           {[1, 2, 3].map(n => (
             <button key={n} className="btn danger" onClick={() => clearTable(n)}>Clear table {n}</button>
           ))}
