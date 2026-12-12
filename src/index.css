@@ -21,8 +21,14 @@
   background: var(--bg);
 }
 
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -56,6 +62,7 @@ small { display: block; color: var(--muted); }
 .hint.warn { color: #854d0e; font-weight: 600; }
 
 label { display: block; font-weight: 700; font-size: .95rem; margin: .75rem 0 .35rem; }
+
 input {
   width: 100%;
   min-height: 48px;
@@ -797,5 +804,26 @@ main.login .card { width: min(26rem, 100%); }
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media (min-width: 768px) {
+  main:not(.kitchen),
+  .app,
+  .page,
+  .container {
+    max-width: 1280px;
+    width: 100%;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 4vw, 3rem);
+  }
+
+  main.table-page {
+    padding-top: 0;
+  }
+
+  main .menu-section {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1rem;
   }
 }
