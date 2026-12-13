@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import Bill from '../components/Bill'
 
 // display only: a stable colour per guest name for the chips
 const hue = s => [...(s || '')].reduce((a, c) => a + c.charCodeAt(0) * 31, 0) % 360
@@ -165,13 +164,6 @@ export default function Menu({ token }) {
     localStorage.setItem('guest', value)
   }
 
-  function jumpToCart(e) {
-    const el = document.getElementById('cart')
-    if (el) {
-      e.preventDefault()
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }
 
   if (!table) return (
     <main className="center">
@@ -330,44 +322,15 @@ export default function Menu({ token }) {
           </section>
         ))}
 
-        <section id="cart" className="card cart-card">
-          <div className="section-head">
-            <h2 style={{ margin: 0 }}>Shared table cart</h2>
-            {count > 0 && <span className="pill">{count} {count === 1 ? 'item' : 'items'}</span>}
-          </div>
-          {!cart.length && (
-            <p className="empty">
-              {name ? 'Cart is empty. Tap + on any dish above to add it.' : 'Enter your name at the top, then tap + to add dishes.'}
-            </p>
-          )}
-          {cart.length > 0 && (
-            <ul className="cartlist">
-              {cart.map(i => (
-                <li key={`${i.guest}-${i.menu_item_id}`}>
-                  <span className="chip" style={{ '--h': hue(i.guest) }}>{i.guest}</span>
-                  <span className="cart-item-name">{i.qty} × {i.name}</span>
-                  <span className="amt">₹{i.qty * i.price}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <button className="order" disabled={busy || !cart.length} onClick={() => run('place_order')}>
-            {busy ? 'Sending to kitchen…' : cart.length ? `Place table order · ₹${total}` : 'Add dishes to order'}
-          </button>
-        </section>
-
-        <div className="card billcard">
-          <Bill items={table.items} token={token} onChange={refresh} />
-        </div>
       </div>
 
       {cart.length > 0 && (
-        <a className="cartbar" href="#cart" onClick={jumpToCart}>
+        <a className="cartbar" href={`/t/${token}/cart`}>
           <div className="cartbar-left">
             <span className="cartbar-count">{count} {count === 1 ? 'item' : 'items'}</span>
             <span className="cartbar-sub">Shared table cart</span>
           </div>
-          <strong className="cartbar-cta">View & order · ₹{total} →</strong>
+          <strong className="cartbar-cta">View cart & order · ₹{total}</strong>
         </a>
       )}
     </main>

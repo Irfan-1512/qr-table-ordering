@@ -51,6 +51,7 @@ export default function Bill({ items, token, onChange }) {
                 : <small>Pay ₹{p.unpaid} at the counter.</small>}
               <button disabled={busy === guest} onClick={() => claim(guest)}>
                 {busy === guest ? 'Sending…' : 'I’ve paid'}
+                <small>Paying cash? Pay at the counter and they will mark it paid.</small>
               </button>
             </>
           )}

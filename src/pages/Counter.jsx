@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 
 export default function Counter() {
   const [session, setSession] = useState(null)
+  const [pending, setPending] = useState(null)
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
 
@@ -12,11 +13,17 @@ export default function Counter() {
   }, [])
 
   const refresh = useCallback(async () => {
-    const { data, error } = await supabase.from('order_items')
-      .select('table_id, guest, qty, price, pay_status, orders!inner(paid)')
-      .eq('orders.paid', false)
-    if (error) return setError('Could not load payments. Check your internet; retrying.')
-    setRows(data)
+    const [o, p] = await Promise.all([
+      supabase.from('orders')
+        .select('id, table_id, order_items(id, qty, guest, menu_items(name))')
+        .eq('status', 'pending').order('id'),
+      supabase.from('order_items')
+        .select('table_id, guest, qty, price, pay_status, orders!inner(paid, status)')
+        .eq('orders.paid', false).neq('orders.status', 'pending'),
+    ])
+    if (o.error || p.error) return setError('Could not load. Check your internet; retrying.')
+    setPending(o.data)
+    setRows(p.data)
     setError('')
   }, [])
 
@@ -36,15 +43,15 @@ export default function Counter() {
     setError(error ? 'Login failed. Check your email and password.' : '')
   }
 
-  async function confirm(table, guest) {
-    const { error } = await supabase.rpc('confirm_payment', { p_table: table, p_guest: guest })
-    if (error) return setError('Could not confirm the payment. Try again.')
+  async function act(fn, args) {
+    const { error } = await supabase.rpc(fn, args)
+    if (error) return setError('Could not complete that. Try again.')
     refresh()
   }
 
   if (!session) return (
     <main>
-      <h1>Payment counter login</h1>
+      <h1>Counter login</h1>
       <form onSubmit={login}>
         <label htmlFor="email">Email</label>
         <input id="email" name="email" type="email" required />
@@ -67,16 +74,30 @@ export default function Counter() {
 
   return (
     <main>
-      <h1>Payment counter</h1>
+      <h1>Counter</h1>
       <button onClick={() => supabase.auth.signOut()}>Log out</button>
       {error && <p role="alert">{error}</p>}
-      {!rows && <p role="status">Loading payments…</p>}
-      {rows && !list.length && <p>Nothing to collect. New bills appear here automatically.</p>}
+
+      <h2>Orders to approve</h2>
+      {!pending && <p role="status">Loading…</p>}
+      {pending && !pending.length && <p>No new orders. They appear here automatically.</p>}
+      {pending?.map(o => (
+        <section key={o.id}>
+          <h3>Table {o.table_id}, order {o.id}</h3>
+          <ul>{o.order_items.map(i => <li key={i.id}>{i.qty} × {i.menu_items.name} for {i.guest}</li>)}</ul>
+          <button onClick={() => act('approve_order', { p_order: o.id })}>Send to kitchen</button>
+          <button onClick={() => window.confirm(`Decline order ${o.id}? The items go back to the table’s cart.`)
+            && act('decline_order', { p_order: o.id })}>Decline</button>
+        </section>
+      ))}
+
+      <h2>Payments</h2>
+      {rows && !list.length && <p>Nothing to collect right now.</p>}
       {list.map(p => (
         <section key={`${p.table}-${p.guest}`}>
-          <h2>Table {p.table}: {p.guest}, ₹{p.amount}</h2>
+          <h3>Table {p.table}: {p.guest}, ₹{p.amount}</h3>
           <p>{p.claimed ? 'Customer says they have paid. Check your UPI alert.' : 'Not paid yet.'}</p>
-          <button onClick={() => confirm(p.table, p.guest)}>
+          <button onClick={() => act('confirm_payment', { p_table: p.table, p_guest: p.guest })}>
             {p.claimed ? `Confirm ₹${p.amount} received` : `Mark ₹${p.amount} paid (cash)`}
           </button>
         </section>

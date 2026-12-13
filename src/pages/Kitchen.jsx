@@ -155,7 +155,7 @@ export default function Kitchen() {
   const refresh = useCallback(async () => {
     const { data, error } = await supabase.from('orders')
       .select('id, table_id, status, order_items(id, qty, guest, price, menu_items(name))')
-      .eq('paid', false).order('id')
+      .eq('paid', false).neq('status', 'pending').order('id')
     if (error) return setError('Could not load orders. Check your internet; retrying.')
     setOrders(data)
     setError('')
