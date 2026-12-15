@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import DishThumb from '../components/DishThumb'
 
 export default function Counter() {
   const [session, setSession] = useState(null)
   const [pending, setPending] = useState(null)
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
+  const [note, setNote] = useState('')
+  const [clearing, setClearing] = useState(null)
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_, s) => setSession(s))
@@ -16,12 +19,13 @@ export default function Counter() {
     const [o, p] = await Promise.all([
       supabase.from('orders')
         .select('id, table_id, order_items(id, qty, guest, menu_items(name))')
-        .eq('status', 'pending').order('id'),
+        .eq('status', 'pending').eq('paid', false).order('id'),
       supabase.from('order_items')
         .select('table_id, guest, qty, price, pay_status, orders!inner(paid, status)')
         .eq('orders.paid', false).neq('orders.status', 'pending'),
     ])
-    if (o.error || p.error) return setError('Could not load. Check your internet; retrying.')
+    const failed = o.error || p.error
+    if (failed) return setError(`Could not load: ${failed.message}. Retrying.`)
     setPending(o.data)
     setRows(p.data)
     setError('')
@@ -43,9 +47,11 @@ export default function Counter() {
     setError(error ? 'Login failed. Check your email and password.' : '')
   }
 
-  async function act(fn, args) {
+  async function act(fn, args, done = '') {
     const { error } = await supabase.rpc(fn, args)
-    if (error) return setError('Could not complete that. Try again.')
+    if (error) return setError(`Could not complete that: ${error.message}`)
+    setError('')
+    setNote(done)
     refresh()
   }
 
@@ -77,30 +83,54 @@ export default function Counter() {
       <h1>Counter</h1>
       <button onClick={() => supabase.auth.signOut()}>Log out</button>
       {error && <p role="alert">{error}</p>}
+      {note && <p role="status">{note}</p>}
 
-      <h2>Orders to approve</h2>
+      <h2>1. Orders to approve</h2>
       {!pending && <p role="status">Loading…</p>}
       {pending && !pending.length && <p>No new orders. They appear here automatically.</p>}
       {pending?.map(o => (
         <section key={o.id}>
           <h3>Table {o.table_id}, order {o.id}</h3>
-          <ul>{o.order_items.map(i => <li key={i.id}>{i.qty} × {i.menu_items.name} for {i.guest}</li>)}</ul>
-          <button onClick={() => act('approve_order', { p_order: o.id })}>Send to kitchen</button>
-          <button onClick={() => window.confirm(`Decline order ${o.id}? The items go back to the table’s cart.`)
-            && act('decline_order', { p_order: o.id })}>Decline</button>
+          {o.order_items.map(i => (
+            <div key={i.id}>
+              <DishThumb item={{ name: i.menu_items.name }} size={44} />
+              <p>{i.qty} × {i.menu_items.name}<small>for {i.guest}</small></p>
+            </div>
+          ))}
+          <button onClick={() => act('approve_order', { p_order: o.id }, `Order ${o.id} sent to the kitchen.`)}>
+            Send to kitchen
+          </button>{' '}
+          <button onClick={() => act('decline_order', { p_order: o.id }, `Order ${o.id} declined. Items are back in the cart.`)}>
+            Decline
+          </button>
         </section>
       ))}
 
-      <h2>Payments</h2>
+      <h2>2. Payments</h2>
       {rows && !list.length && <p>Nothing to collect right now.</p>}
       {list.map(p => (
         <section key={`${p.table}-${p.guest}`}>
           <h3>Table {p.table}: {p.guest}, ₹{p.amount}</h3>
           <p>{p.claimed ? 'Customer says they have paid. Check your UPI alert.' : 'Not paid yet.'}</p>
-          <button onClick={() => act('confirm_payment', { p_table: p.table, p_guest: p.guest })}>
+          <button onClick={() => act('confirm_payment', { p_table: p.table, p_guest: p.guest }, `₹${p.amount} from ${p.guest} confirmed.`)}>
             {p.claimed ? `Confirm ₹${p.amount} received` : `Mark ₹${p.amount} paid (cash)`}
           </button>
         </section>
+      ))}
+
+      <h2>3. Customers left?</h2>
+      <p>Clearing a table closes its cart and open orders. This cannot be undone.</p>
+      {[1, 2, 3].map(n => (
+        clearing === n ? (
+          <span key={n}>
+            <button onClick={() => { act('clear_table', { p_table: n }, `Table ${n} cleared.`); setClearing(null) }}>
+              Yes, clear table {n}
+            </button>{' '}
+            <button onClick={() => setClearing(null)}>Cancel</button>{' '}
+          </span>
+        ) : (
+          <button key={n} onClick={() => setClearing(n)}>Clear table {n}</button>
+        )
       ))}
     </main>
   )

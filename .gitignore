@@ -26,3 +26,7 @@ dist-ssr
 .env*.local
 .env
 dist
+
+.env
+.env.local
+.env.*.local

@@ -11,6 +11,7 @@ export default function Bill({ items, token, onChange }) {
   const ordered = items.filter(i => i.order_id)
   if (!ordered.length) return null
 
+  // Per person: how much is unpaid, waiting for the counter, or paid
   const people = {}
   for (const i of ordered) {
     const p = (people[i.guest] ||= { unpaid: 0, claimed: 0, paid: 0 })
@@ -35,15 +36,17 @@ export default function Bill({ items, token, onChange }) {
       <h2>Your table’s orders</h2>
       <ul>
         {ordered.map((i, n) => (
-          <li key={n}>{i.guest}: {i.qty} × {i.name} ({STATUS[i.status]})</li>
+          <li key={n}>{i.guest}: {i.qty} × {i.name} ({STATUS[i.status] || i.status})</li>
         ))}
       </ul>
 
       <h2>Split bill: ₹{total}</h2>
       {error && <p role="alert">{error}</p>}
+
       {Object.entries(people).map(([guest, p]) => (
         <div key={guest}>
           <p>{guest}: ₹{p.unpaid + p.claimed + p.paid}</p>
+
           {p.unpaid > 0 && (
             <>
               {UPI_ID
@@ -51,11 +54,14 @@ export default function Bill({ items, token, onChange }) {
                 : <small>Pay ₹{p.unpaid} at the counter.</small>}
               <button disabled={busy === guest} onClick={() => claim(guest)}>
                 {busy === guest ? 'Sending…' : 'I’ve paid'}
-                <small>Paying cash? Pay at the counter and they will mark it paid.</small>
               </button>
+              <small>Paying cash? Pay at the counter and the cashier will mark it paid.</small>
             </>
           )}
-          {p.unpaid === 0 && p.claimed > 0 && <small>Payment sent. Waiting for the counter to confirm.</small>}
+
+          {p.unpaid === 0 && p.claimed > 0 && (
+            <small>Payment sent. Waiting for the counter to confirm.</small>
+          )}
           {p.unpaid === 0 && p.claimed === 0 && <small>Paid. Thank you!</small>}
         </div>
       ))}

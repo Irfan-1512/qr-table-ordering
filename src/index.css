@@ -827,3 +827,30 @@ main.login .card { width: min(26rem, 100%); }
     gap: 1rem;
   }
 }
+.k2-page { min-height: 100vh; background: #171310; color: #f5ede4; }
+.k2-page main { max-width: 64rem; margin: auto; padding: 1rem; }
+.k2-page h1, .k2-page h2, .k2-page p, .k2-page small { color: #f5ede4; }
+.k2-page small { display: block; color: #c9bba9; }
+.k2-page input { background: #221d18; color: #f5ede4; border-color: #6b5f55; }
+.k2-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+.k2-card { background: #221d18; border: 2px solid #3a322b; border-radius: 0.75rem; padding: 1rem; }
+.k2-card.new { border-color: #eab308; }
+.k2-card.preparing { border-color: #f97316; }
+.k2-card h2 { font-size: 1.05rem; margin-top: 0; }
+.k2-line { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0; border: 0; background: transparent; }
+.k2-line p { margin: 0; flex: 1; }
+.k2-action { width: 100%; margin-top: 0.75rem; background: #eab308; color: #180e0a; }
+.k2-quiet { width: auto; margin: 0; background: transparent; color: #f5ede4; border: 1px solid #6b5f55; }
+.home-staff { display: flex; gap: 0.75rem; justify-content: flex-end; margin-bottom: 1rem; }
+.home-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 1.25rem;
+  font-weight: 700; color: #fff; background: #991B1B;
+  border-radius: 0.5rem; text-decoration: none;
+}
+.home-btn:hover { background: #7f1616; }
+.home-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); margin-top: 1.5rem; }
+.home-card { background: #fff; border: 1px solid #eadfd2; border-radius: 0.75rem; padding: 1rem; text-align: center; }
+.home-card img { max-width: 100%; height: auto; border-radius: 0.5rem; }
+.home-card .home-btn { width: 100%; margin-top: 0.75rem; }
+@media (min-width: 768px) { main.home { max-width: 64rem; } }

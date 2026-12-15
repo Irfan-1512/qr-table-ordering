@@ -13,6 +13,17 @@ export function useTable(token) {
     ])
     if (m.error || t.error) return setError('Could not load. Check your internet; retrying.')
     if (!t.data) return setError('This QR code is not valid. Ask the staff for help.')
+
+    // When the counter clears the table, forget the saved name once
+    const key = `cleared:${token}`
+    const before = localStorage.getItem(key)
+    localStorage.setItem(key, t.data.cleared_at)
+    if (before && before !== t.data.cleared_at) {
+      localStorage.removeItem('guest')
+      window.location.reload()
+      return
+    }
+
     setMenu(m.data)
     setTable(t.data)
     setError('')

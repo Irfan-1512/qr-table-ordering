@@ -115,6 +115,14 @@ export default function Menu({ token }) {
     }
 
     setMenu(m.data)
+    const clearedKey = `cleared:${token}`
+    const clearedBefore = localStorage.getItem(clearedKey)
+    localStorage.setItem(clearedKey, t.data.cleared_at)
+    if (clearedBefore && clearedBefore !== t.data.cleared_at) {
+      localStorage.removeItem('guest')
+      window.location.reload()
+      return
+    }
     setTable(t.data)
     setError('')
   }, [token])

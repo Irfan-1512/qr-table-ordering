@@ -10,7 +10,7 @@ kitchen cooks it, and the bill is split per person.
 ## Live demo
 
 - App: ADD-LINK-HERE
-- Video: ADD-LINK-HERE
+- Video: https://youtu.be/VPcIyIuOuOY
 
 ## How it works
 

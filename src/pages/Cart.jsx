@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useTable } from '../lib/useTable'
+import DishThumb from '../components/DishThumb'
 
 const normalize = v => v.trim().replace(/^./, c => c.toUpperCase())
 
@@ -31,7 +32,6 @@ export default function Cart({ token }) {
     if (await run('place_order', {})) window.location.href = `${base}/bill`
   }
 
-  // Simple rules: suggest a dish from each category not in the cart yet
   const inCart = new Set(cart.map(i => i.menu_item_id))
   const cartCats = new Set(cart.map(i => dish(i.menu_item_id)?.category))
   const vegOnly = cart.length > 0 && cart.every(i => dish(i.menu_item_id)?.is_veg)
@@ -53,6 +53,7 @@ export default function Cart({ token }) {
         {!cart.length && <p>The cart is empty. Add dishes from the menu.</p>}
         {cart.map(i => (
           <div key={`${i.guest}-${i.menu_item_id}`}>
+            <DishThumb item={dish(i.menu_item_id) || { name: i.name }} />
             <p>{i.guest}: {i.name}<small>₹{i.price} each</small></p>
             {i.guest === name ? (
               <>
@@ -70,6 +71,7 @@ export default function Cart({ token }) {
           <h2>You might also like</h2>
           {suggestions.map(s => (
             <div key={s.id}>
+              <DishThumb item={s} />
               <p>{s.name}<small>₹{s.price}</small></p>
               <button aria-label={`Add ${s.name}`} disabled={busy} onClick={() => change(s.id, 1)}>Add</button>
             </div>
