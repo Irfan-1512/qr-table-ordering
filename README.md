@@ -9,7 +9,7 @@ kitchen cooks it, and the bill is split per person.
 
 ## Live demo
 
-- App: ADD-LINK-HERE
+- App: https://qr-table-ordering.netlify.app/
 - Video: https://youtu.be/VPcIyIuOuOY
 
 ## How it works
